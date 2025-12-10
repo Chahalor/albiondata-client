@@ -105,6 +105,21 @@ The best way to get in touch with us is on the Albion Online Fansites Discord se
 ### Windows Setup
 [Windows Setup Guide](https://github.com/ao-data/albiondata-client/wiki/Building-in-Windows)
 
+## Local Ingest Server
+The repository now contains a tiny HTTP collector that accepts the same POSTs the client normally sends to albion-online-data.com. This makes it easy to inspect the captured payloads locally.
+
+```bash
+go run ./cmd/ingestserver --port 8081 --out ./ingest-data
+```
+
+The server writes each request body to a timestamped JSON file under the directory provided with `--out` and reports activity in the terminal. To wire the client to it, override the ingest URL when starting the sniffer:
+
+```bash
+./albiondata-client -i http://localhost:8081
+```
+
+Every topic will be sent as a POST to `/{topic}` and recorded locally for later analysis.
+
 # License
 This project, and all contributed code, are licensed under the MIT
 License. A copy of the MIT License may be found in the repository.
