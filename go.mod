@@ -10,6 +10,7 @@ require (
 	github.com/gonutz/w32 v1.0.0
 	github.com/google/gopacket v1.1.17-0.20190408073642-1a2aa715ae41
 	github.com/gorilla/websocket v1.4.2
+	github.com/lib/pq v1.10.9
 	github.com/mattn/go-colorable v0.1.8
 	github.com/mitchellh/mapstructure v1.1.2
 	github.com/nats-io/go-nats v1.7.2

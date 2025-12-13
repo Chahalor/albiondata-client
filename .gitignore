@@ -11,3 +11,4 @@ scripts/albiondata-client
 albiondata-client-output.txt
 config.yaml
 albiondata-client
+ingest-data/

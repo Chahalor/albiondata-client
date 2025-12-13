@@ -120,6 +120,47 @@ The server writes each request body to a timestamped JSON file under the directo
 
 Every topic will be sent as a POST to `/{topic}` and recorded locally for later analysis.
 
+## Stocker les données dans une base
+Un schéma SQL prêt à l’emploi est disponible dans `db/schema.sql`. Il couvre les villes, les types d’items, les ordres du marché, les historiques et les notifications (sell/expiry). Pour l’initialiser dans PostgreSQL :
+
+```bash
+createdb albiondata
+psql albiondata -f db/schema.sql
+```
+
+Ensuite parse les fichiers JSON produits par `cmd/ingestserver` et insère‐les dans les tables correspondantes (`market_orders`, `market_history_batches` + `market_history_points`, `market_notifications`). Chaque ordre possède son `AuctionType` (offer/request) et référence une ville (`LocationId`) ainsi qu’un item (`ItemTypeId`). Les historiques sont enregistrés par batch dans `market_history_batches` puis détaillés point par point dans `market_history_points`, ce qui correspond exactement au format `MarketHistories` reçu par l’app.
+
+Un utilitaire Go `cmd/importer` automatise la conversion des fichiers générés dans `ingest-data/` vers PostgreSQL :
+
+```bash
+# Nécessite la variable d'environnement GOPATH configurée et un accès à PostgreSQL.
+go run ./cmd/importer --dir ingest-data --dsn "postgres://user:pass@localhost/albiondata?sslmode=disable"
+```
+
+L'importeur détecte automatiquement le type de chaque fichier (`marketorders`, `markethistories`, `marketnotifications`) et effectue des `UPSERT` dans les tables décrites ci-dessus. Si ton environnement n'a pas accès au module `github.com/lib/pq`, exécute `go mod tidy` lorsque tu disposeras d'un accès réseau afin de récupérer le driver PostgreSQL.
+
+## Stack Docker sandboxée
+Pour isoler complètement l’ingest, la base et l’import, utilise `docker-compose.sandbox.yml`. Cette stack build une image légère contenant `ingest-server` et `importer`, déploie un PostgreSQL dédié et partage un volume `ingest-data` entre les services.
+
+```bash
+# Construire l'image et lancer postgres + l'ingest server
+docker compose -f docker-compose.sandbox.yml up -d postgres ingest
+
+# Configurer ton client pour pointer vers http://localhost:8081
+# Puis, importer les données une fois (ou fixe un IMPORT_INTERVAL>0 pour boucler)
+docker compose -f docker-compose.sandbox.yml run --rm \
+  -e IMPORT_DSN="postgres://albion:albion@postgres:5432/albiondata?sslmode=disable" \
+  importer
+```
+
+Variables utiles (définissables via `.env` ou `export VAR=value`) :
+
+- `INGEST_PORT` – port exposé sur l’hôte (défaut 8081).
+- `ALBION_PG_USER`, `ALBION_PG_PASSWORD`, `ALBION_PG_DB`, `ALBION_PG_PORT` – credentials PostgreSQL (défauts `albion` / `albion` / `albiondata` / `5433`).
+- `IMPORT_INTERVAL` – si >0, l’importeur tourne en boucle toutes les X secondes pour synchroniser continuellement le volume `ingest-data` avec la base.
+
+Grâce à cette sandbox, rien n’accède au système hôte hormis les ports mappés (`5433`, `8081`) et les volumes Docker, ce qui facilite les tests sans polluer ta machine.
+
 # License
 This project, and all contributed code, are licensed under the MIT
 License. A copy of the MIT License may be found in the repository.
